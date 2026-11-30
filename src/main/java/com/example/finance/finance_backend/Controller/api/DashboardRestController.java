@@ -8,7 +8,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
+import java.time.YearMonth;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -66,10 +68,20 @@ public class DashboardRestController {
             @ApiResponse(responseCode = "200", description = "Expenses per category"),
             @ApiResponse(responseCode = "302", description = "Missing or invalid JWT token, redirects to /login", content = @Content)
     })
+
     @GetMapping("/api/dashboard/categories")
-    public List<CategorySpendingDto> getExpensesByCategory(Authentication authentication,
-            @Parameter(description = "\"family\" for the whole family, otherwise only you") @RequestParam(defaultValue = "me") String scope) {
-        return categorySpendingService.getExpensesByCategory(familyService.getUserIds(authentication.getName(), scope));
+    public List<CategorySpendingDto> getExpensesByCategory(
+            Authentication authentication,
+            @Parameter(description = "\"family\" for the whole family, otherwise only you") @RequestParam(defaultValue = "me") String scope,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
+
+        List<Long> userIds = familyService.getUserIds(authentication.getName(), scope);
+
+        if (month == null) {
+            return categorySpendingService.getExpensesByCategory(userIds);
+        }
+
+        return categorySpendingService.getExpensesByCategory(userIds, month);
     }
 
 }
