@@ -2,6 +2,7 @@ package com.example.finance.finance_backend.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -16,6 +17,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     Iterable<Transaction> findByCategory(@Param("category") Category category);
 
     Iterable<Transaction> findByUserId(Long userId);
+
+    Optional<Transaction> findByIdAndUserId(Long id, Long userId);
 
     Iterable<Transaction> findByUserIdIn(List<Long> userIds);
 
