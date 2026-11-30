@@ -7,7 +7,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,15 +25,17 @@ import com.example.finance.finance_backend.Model.TransactionType;
 import com.example.finance.finance_backend.Repository.CategoryRepository;
 import com.example.finance.finance_backend.Repository.TransactionRepository;
 import com.example.finance.finance_backend.Request.TransactionCategoryRequest;
+import com.example.finance.finance_backend.Request.TransactionRequest;
 import com.example.finance.finance_backend.Service.CsvImportService;
 import com.example.finance.finance_backend.Service.TransactionService;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
-@Tag(name = "Transactions", description = "View bank transactions, import them from CSV and change their category")
+@Tag(name = "Transactions", description = "View, create, edit and delete bank transactions, import them from CSV and change their category")
 @RestController
 public class TransactionRestController {
 
@@ -138,6 +143,51 @@ public class TransactionRestController {
             @Parameter(description = "ID of the transaction to recategorize", example = "1") @PathVariable Long transactionId,
             @RequestBody TransactionCategoryRequest categoryRequest, HttpServletRequest request) {
         return transactionService.updateTransactionCategory(transactionId, categoryRequest.getCategoryId(), request);
+    }
+
+    // authentication.getName() is the logged in user's email
+
+    @Operation(summary = "Create a transaction", description = "Adds a transaction for the logged in user. If no categoryId is given, the category is picked automatically from the merchant name. If no date is given, today is used.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Transaction created"),
+            @ApiResponse(responseCode = "400", description = "Validation failed, e.g. missing amount, merchant or type", content = @Content),
+            @ApiResponse(responseCode = "302", description = "Missing or invalid JWT token, redirects to /login", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Category belongs to another user", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Category not found", content = @Content)
+    })
+    @PostMapping("/api/transactions")
+    public ResponseEntity<Transaction> createTransaction(Authentication authentication,
+            @Valid @RequestBody TransactionRequest request) {
+        Transaction transaction = transactionService.createTransaction(authentication.getName(), request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(transaction);
+    }
+
+    @Operation(summary = "Update a transaction", description = "Replaces the amount, date, merchant, description, type and category of a transaction owned by the logged in user. If no categoryId is given, the category is picked automatically from the merchant name.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Transaction updated"),
+            @ApiResponse(responseCode = "400", description = "Validation failed", content = @Content),
+            @ApiResponse(responseCode = "302", description = "Missing or invalid JWT token, redirects to /login", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Category belongs to another user", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Transaction or category not found, or transaction owned by another user", content = @Content)
+    })
+    @PutMapping("/api/transactions/{id}")
+    public Transaction updateTransaction(Authentication authentication,
+            @Parameter(description = "ID of the transaction to update", example = "1") @PathVariable Long id,
+            @Valid @RequestBody TransactionRequest request) {
+        return transactionService.updateTransaction(authentication.getName(), id, request);
+    }
+
+    @Operation(summary = "Delete a transaction", description = "Permanently deletes a transaction owned by the logged in user.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Transaction deleted", content = @Content),
+            @ApiResponse(responseCode = "302", description = "Missing or invalid JWT token, redirects to /login", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Transaction not found or owned by another user", content = @Content)
+    })
+    @DeleteMapping("/api/transactions/{id}")
+    public ResponseEntity<Void> deleteTransaction(Authentication authentication,
+            @Parameter(description = "ID of the transaction to delete", example = "1") @PathVariable Long id) {
+        transactionService.deleteTransaction(authentication.getName(), id);
+        return ResponseEntity.noContent().build();
     }
 
 }
